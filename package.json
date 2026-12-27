@@ -1,0 +1,12 @@
+{
+  "name": "weiya-raffle",
+  "version": "1.0.0",
+  "description": "Offline-ready single-file projector raffle web app for year-end parties (尾牙抽獎網頁)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

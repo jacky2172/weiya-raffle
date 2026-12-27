@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>尾牙抽獎系統</title>
+  <style>
+    :root {
+      --bg-deep: #1e0507;
+      --bg-stage-center: #7a1219;
+      --bg-stage-edge: #2b0609;
+      --panel-bg: rgba(20, 4, 6, 0.72);
+      --panel-border: rgba(255, 215, 130, 0.22);
+      --gold: #f6c445;
+      --gold-hover: #ffd566;
+      --gold-text: #2a1400;
+      --text-main: #fff9f0;
+      --text-muted: rgba(255, 235, 210, 0.68);
+      --danger: #ff6b6b;
+      --success: #4ade80;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", system-ui, -apple-system, sans-serif;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      overflow: hidden;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      height: 100vh;
+      width: 100vw;
+      position: relative;
+    }
+
+    /* Stage */
+    .stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 24px 36px 36px;
+      background: radial-gradient(circle at 50% 45%, var(--bg-stage-center) 0%, #49090e 55%, var(--bg-stage-edge) 100%);
+      overflow: hidden;
+    }
+
+    #confettiCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .topbar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--gold);
+      letter-spacing: 0.04em;
+    }
+
+    .brand-badge {
+      background: rgba(246, 196, 69, 0.16);
+      border: 1px solid rgba(246, 196, 69, 0.4);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: var(--text-main);
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    /* Center Draw Area */
+    .draw-center {
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      width: 100%;
+      max-width: 820px;
+      flex: 1;
+      gap: 20px;
+    }
+
+    .prize-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(246, 196, 69, 0.35);
+      padding: 10px 24px;
+      border-radius: 999px;
+      font-size: clamp(1.1rem, 2.2vw, 1.6rem);
+      font-weight: 700;
+      color: var(--gold);
+      letter-spacing: 0.04em;
+    }
+
+    .prize-progress {
+      font-size: 0.8em;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .name-display-wrap {
+      width: 100%;
+      min-height: clamp(140px, 24vh, 220px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 24px;
+    }
+
+    .name-display {
+      font-size: clamp(4rem, 9.5vw, 8.5rem);
+      font-weight: 900;
+      line-height: 1.1;
+      letter-spacing: 0.06em;
+      color: #ffffff;
+      text-shadow: 0 6px 28px rgba(0, 0, 0, 0.55), 0 0 40px rgba(246, 196, 69, 0.22);
+      transition: transform 0.15s ease;
+      word-break: break-word;
+    }
+
+    .name-display.rolling {
+      color: #ffe9a8;
+      transform: scale(1.03);
+    }
+
+    .name-display.winner-pop {
+      animation: popIn 0.45s cubic-bezier(0.22, 1.4, 0.36, 1);
+      color: #ffffff;
+      text-shadow: 0 8px 32px rgba(0, 0, 0, 0.6), 0 0 55px rgba(246, 196, 69, 0.55);
+    }
+
+    .name-display.placeholder {
+      font-size: clamp(2.2rem, 4.5vw, 3.6rem);
+      color: rgba(255, 255, 255, 0.42);
+      font-weight: 700;
+      text-shadow: none;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.75); }
+      60% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .btn-primary {
+      background: var(--gold);
+      color: var(--gold-text);
+      border: none;
+      padding: 16px 40px;
+      border-radius: 14px;
+      font-size: clamp(1.1rem, 1.8vw, 1.35rem);
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(246, 196, 69, 0.35);
+      transition: transform 0.12s, background 0.15s, opacity 0.15s;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--gold-hover);
+      transform: translateY(-2px);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-redraw {
+      background: rgba(255, 255, 255, 0.06);
+      color: #ffd7d7;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      padding: 15px 26px;
+      border-radius: 14px;
+      font-size: clamp(1rem, 1.5vw, 1.15rem);
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+    }
+
+    .btn-redraw:hover:not(:disabled) {
+      background: rgba(255, 107, 107, 0.18);
+      border-color: rgba(255, 130, 130, 0.6);
+    }
+
+    .btn-redraw:disabled {
+      opacity: 0.32;
+      cursor: not-allowed;
+    }
+
+    .stage-footer {
+      z-index: 10;
+      font-size: 13px;
+      color: var(--text-muted);
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--panel-bg);
+      border-left: 1px solid var(--panel-border);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      backdrop-filter: blur(8px);
+      z-index: 10;
+    }
+
+    .sidebar-header {
+      padding: 20px 20px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .sidebar-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--gold);
+      letter-spacing: 0.04em;
+    }
+
+    .btn-copy {
+      background: rgba(246, 196, 69, 0.16);
+      border: 1px solid rgba(246, 196, 69, 0.45);
+      color: var(--gold);
+      padding: 5px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-copy:hover {
+      background: rgba(246, 196, 69, 0.28);
+    }
+
+    .winners-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .winner-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 15px;
+    }
+
+    .winner-item.latest {
+      border-color: rgba(246, 196, 69, 0.55);
+      background: rgba(246, 196, 69, 0.12);
+    }
+
+    .winner-prize {
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      flex: 1;
+    }
+
+    .winner-name {
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 16px;
+      text-align: right;
+    }
+
+    .empty-winners {
+      color: var(--text-muted);
+      font-size: 14px;
+      text-align: center;
+      margin-top: 32px;
+      line-height: 1.6;
+    }
+
+    .sidebar-footer {
+      padding: 14px 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .remaining-count {
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: #23090c;
+      border: 1px solid rgba(246, 196, 69, 0.35);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 720px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-header {
+      padding: 18px 24px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--gold);
+    }
+
+    .modal-body {
+      padding: 20px 24px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .field-group.full {
+      grid-column: 1 / -1;
+    }
+
+    .field-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--gold);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .field-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    input[type="text"], textarea {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      color: #ffffff;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    input[type="text"]:focus, textarea:focus {
+      border-color: var(--gold);
+    }
+
+    textarea {
+      min-height: 220px;
+      resize: vertical;
+      line-height: 1.55;
+    }
+
+    .modal-footer {
+      padding: 16px 24px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-danger-ghost {
+      background: transparent;
+      border: 1px solid rgba(255, 107, 107, 0.45);
+      color: #ff9494;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-danger-ghost:hover {
+      background: rgba(255, 107, 107, 0.16);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1b1b1b;
+      color: #fff;
+      border: 1px solid var(--gold);
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 100;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 860px) {
+      .app {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 240px;
+      }
+      .sidebar {
+        height: 240px;
+        border-left: none;
+        border-top: 1px solid var(--panel-border);
+      }
+      .modal-body {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <main class="stage">
+      <canvas id="confettiCanvas"></canvas>
+
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-badge">尾牙抽獎</span>
+          <span id="eventTitleDisplay">2026 年度尾牙盛會</span>
+        </div>
+        <div class="toolbar">
+          <button class="btn-ghost" id="btnSettings">設定名單與獎項</button>
+          <button class="btn-ghost" id="btnSound">音效：開</button>
+          <button class="btn-ghost" id="btnFullscreen">全螢幕</button>
+        </div>
+      </header>
+
+      <section class="draw-center">
+        <div class="prize-banner" id="prizeBanner">
+          <span id="currentPrizeLabel">五獎 電影票</span>
+          <span class="prize-progress" id="currentPrizeProgress">(1 / 2)</span>
+        </div>
+
+        <div class="name-display-wrap">
+          <div class="name-display placeholder" id="nameDisplay">準備抽獎</div>
+        </div>
+
+        <div class="actions">
+          <button class="btn-primary" id="btnDraw">開始抽</button>
+          <button class="btn-redraw" id="btnRedraw" disabled>不在現場，重抽</button>
+        </div>
+      </section>
+
+      <footer class="stage-footer">
+        <span>空白鍵：開始抽獎</span>
+        <span>•</span>
+        <span>已自動儲存進度（重整不遺失）</span>
+      </footer>
+    </main>
+
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-title">得獎名單</div>
+        <button class="btn-copy" id="btnCopy">複製名單</button>
+      </div>
+      <div class="winners-list" id="winnersList">
+        <div class="empty-winners">尚未抽出得獎者<br />點擊「開始抽」即可開始</div>
+      </div>
+      <div class="sidebar-footer">
+        <span>還沒中獎 <span class="remaining-count" id="remainingCount">0</span> 人</span>
+        <span id="absentCountLabel"></span>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">設定名單與獎項</div>
+        <button class="btn-ghost" id="btnCloseModal">關閉</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-group full">
+          <label class="field-label" for="inputEventTitle">活動標題</label>
+          <input type="text" id="inputEventTitle" placeholder="例如：2026 年度尾牙盛會" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="inputParticipants">
+            <span>參加名單</span>
+            <span class="field-hint">一行一個名字</span>
+          </label>
+          <textarea id="inputParticipants" placeholder="王小明&#10;陳美玲&#10;林志豪"></textarea>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="inputPrizes">
+            <span>獎項與名額（由小抽到大）</span>
+            <span class="field-hint">格式：獎項名稱, 名額</span>
+          </label>
+          <textarea id="inputPrizes" placeholder="五獎 電影票, 2&#10;三獎 氣炸鍋, 1&#10;頭獎 現金 30,000, 1"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-danger-ghost" id="btnResetAll">重置抽獎進度</button>
+        <div style="display:flex; gap:10px;">
+          <button class="btn-ghost" id="btnLoadSample">載入範例</button>
+          <button class="btn-primary" style="padding:10px 22px; font-size:14px;" id="btnSaveSettings">儲存並套用</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "weiya_raffle_state_v1";
+
+    const DEFAULT_PARTICIPANTS = [
+      "佩佩", "小芳", "雅婷", "美玲", "志明", "冠宇",
+      "怡君", "宗翰", "佳穎", "家豪", "淑芬"
+    ];
+
+    const DEFAULT_PRIZES = [
+      { name: "五獎 電影票", count: 2 },
+      { name: "三獎 氣炸鍋", count: 1 },
+      { name: "頭獎 現金 30,000", count: 1 }
+    ];
+
+    let state = {
+      eventTitle: "2026 年度尾牙盛會",
+      participants: [...DEFAULT_PARTICIPANTS],
+      prizes: DEFAULT_PRIZES.map(p => ({ ...p })),
+      winners: [], // { prizeName, name }
+      absent: [],  // names forfeited
+      soundEnabled: true
+    };
+
+    let isRolling = false;
+    let audioCtx = null;
+
+    // Elements
+    const elEventTitle = document.getElementById("eventTitleDisplay");
+    const elPrizeLabel = document.getElementById("currentPrizeLabel");
+    const elPrizeProgress = document.getElementById("currentPrizeProgress");
+    const elNameDisplay = document.getElementById("nameDisplay");
+    const elBtnDraw = document.getElementById("btnDraw");
+    const elBtnRedraw = document.getElementById("btnRedraw");
+    const elWinnersList = document.getElementById("winnersList");
+    const elRemainingCount = document.getElementById("remainingCount");
+    const elAbsentCountLabel = document.getElementById("absentCountLabel");
+    const elBtnSound = document.getElementById("btnSound");
+    const elBtnFullscreen = document.getElementById("btnFullscreen");
+    const elBtnCopy = document.getElementById("btnCopy");
+    const elModal = document.getElementById("settingsModal");
+    const elInputTitle = document.getElementById("inputEventTitle");
+    const elInputParticipants = document.getElementById("inputParticipants");
+    const elInputPrizes = document.getElementById("inputPrizes");
+    const elToast = document.getElementById("toast");
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.participants) && Array.isArray(parsed.prizes)) {
+            state = { ...state, ...parsed };
+          }
+        }
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      elToast.textContent = msg;
+      elToast.classList.add("show");
+      setTimeout(() => elToast.classList.remove("show"), 2000);
+    }
+
+    function getRemainingPool() {
+      const excluded = new Set([
+        ...state.winners.map(w => w.name),
+        ...state.absent
+      ]);
+      return state.participants.filter(name => !excluded.has(name));
+    }
+
+    function getPrizeSlots() {
+      const slots = [];
+      for (const p of state.prizes) {
+        for (let i = 1; i <= p.count; i++) {
+          slots.push({ prizeName: p.name, index: i, total: p.count });
+        }
+      }
+      return slots;
+    }
+
+    function getCurrentSlot() {
+      const slots = getPrizeSlots();
+      const idx = state.winners.length;
+      if (idx >= slots.length) return null;
+      return slots[idx];
+    }
+
+    function render() {
+      elEventTitle.textContent = state.eventTitle || "尾牙抽獎";
+      elBtnSound.textContent = `音效：${state.soundEnabled ? "開" : "關"}`;
+
+      const pool = getRemainingPool();
+      elRemainingCount.textContent = pool.length;
+      elAbsentCountLabel.textContent = state.absent.length > 0 ? `缺席 ${state.absent.length} 人` : "";
+
+      const currentSlot = getCurrentSlot();
+      if (currentSlot) {
+        elPrizeLabel.textContent = currentSlot.prizeName;
+        elPrizeProgress.textContent = currentSlot.total > 1 ? `(${currentSlot.index} / ${currentSlot.total})` : "";
+      } else {
+        elPrizeLabel.textContent = "全部獎項已抽出！";
+        elPrizeProgress.textContent = "";
+      }
+
+      // Winners list
+      if (state.winners.length === 0) {
+        elWinnersList.innerHTML = `<div class="empty-winners">尚未抽出得獎者<br />點擊「開始抽」即可開始</div>`;
+      } else {
+        elWinnersList.innerHTML = state.winners.map((w, i) => `
+          <div class="winner-item ${i === state.winners.length - 1 ? "latest" : ""}">
+            <span class="winner-prize">${escapeHtml(w.prizeName)}</span>
+            <span class="winner-name">${escapeHtml(w.name)}</span>
+          </div>
+        `).join("");
+        elWinnersList.scrollTop = elWinnersList.scrollHeight;
+      }
+
+      // Buttons
+      const canDraw = !isRolling && currentSlot !== null && pool.length > 0;
+      elBtnDraw.disabled = !canDraw;
+      elBtnRedraw.disabled = isRolling || state.winners.length === 0;
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Offline Web Audio Synthesizer
+    function ensureAudio() {
+      if (!state.soundEnabled) return null;
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTick(pitch = 620) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(pitch, ctx.currentTime);
+      gain.gain.setValueAtTime(0.06, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.045);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.05);
+    }
+
+    function playFanfare() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        const start = ctx.currentTime + idx * 0.08;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.12, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.36);
+      });
+    }
+
+    // Draw logic: 2 seconds rolling animation
+    function startDraw() {
+      const pool = getRemainingPool();
+      const currentSlot = getCurrentSlot();
+      if (isRolling || !currentSlot || pool.length === 0) return;
+
+      isRolling = true;
+      elBtnDraw.disabled = true;
+      elBtnRedraw.disabled = true;
+      elNameDisplay.classList.remove("placeholder", "winner-pop");
+      elNameDisplay.classList.add("rolling");
+
+      const winnerIndex = Math.floor(Math.random() * pool.length);
+      const finalWinner = pool[winnerIndex];
+      const duration = 2000;
+      const startTime = performance.now();
+      let lastTickTime = 0;
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+
+        // Slow down tick interval near the end
+        const interval = 45 + Math.pow(progress, 2.5) * 180;
+        if (now - lastTickTime >= interval) {
+          lastTickTime = now;
+          const randomName = pool[Math.floor(Math.random() * pool.length)];
+          elNameDisplay.textContent = randomName;
+          playTick(500 + progress * 250);
+        }
+
+        if (progress < 1) {
+          requestAnimationFrame(step);
+        } else {
+          // Finalize winner
+          elNameDisplay.classList.remove("rolling");
+          elNameDisplay.classList.add("winner-pop");
+          elNameDisplay.textContent = finalWinner;
+
+          state.winners.push({
+            prizeName: currentSlot.prizeName,
+            name: finalWinner
+          });
+          isRolling = false;
+          saveState();
+          render();
+          playFanfare();
+          launchConfetti();
+        }
+      }
+
+      requestAnimationFrame(step);
+    }
+
+    function handleRedraw() {
+      if (isRolling || state.winners.length === 0) return;
+      const lastWinner = state.winners.pop();
+      state.absent.push(lastWinner.name);
+      saveState();
+      render();
+
+      const pool = getRemainingPool();
+      if (pool.length === 0) {
+        elNameDisplay.classList.add("placeholder");
+        elNameDisplay.textContent = "已無可抽名單";
+        showToast(`${lastWinner.name} 標記不在現場，已無剩餘名單`);
+        return;
+      }
+
+      showToast(`${lastWinner.name} 不在現場，立即重抽！`);
+      startDraw();
+    }
+
+    // Confetti Canvas
+    const canvas = document.getElementById("confettiCanvas");
+    const ctx2d = canvas.getContext("2d");
+    let confettiPieces = [];
+    let confettiRunning = false;
+
+    function resizeCanvas() {
+      canvas.width = canvas.offsetWidth;
+      canvas.height = canvas.offsetHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function launchConfetti() {
+      const colors = ["#f6c445", "#ffffff", "#ff6b6b", "#5eead4", "#fda4af"];
+      for (let i = 0; i < 95; i++) {
+        confettiPieces.push({
+          x: Math.random() * canvas.width,
+          y: -10 - Math.random() * canvas.height * 0.4,
+          w: 7 + Math.random() * 7,
+          h: 4 + Math.random() * 5,
+          vx: (Math.random() - 0.5) * 4.5,
+          vy: 2.5 + Math.random() * 4.5,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.2,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          life: 1
+        });
+      }
+      if (!confettiRunning) {
+        confettiRunning = true;
+        requestAnimationFrame(animateConfetti);
+      }
+    }
+
+    function animateConfetti() {
+      ctx2d.clearRect(0, 0, canvas.width, canvas.height);
+      confettiPieces = confettiPieces.filter(p => p.y < canvas.height + 30 && p.life > 0);
+      for (const p of confettiPieces) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vRot;
+        if (p.y > canvas.height * 0.75) p.life -= 0.025;
+
+        ctx2d.save();
+        ctx2d.globalAlpha = Math.max(0, p.life);
+        ctx2d.translate(p.x, p.y);
+        ctx2d.rotate(p.rot);
+        ctx2d.fillStyle = p.color;
+        ctx2d.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx2d.restore();
+      }
+
+      if (confettiPieces.length > 0) {
+        requestAnimationFrame(animateConfetti);
+      } else {
+        confettiRunning = false;
+        ctx2d.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    // Event Listeners
+    elBtnDraw.addEventListener("click", startDraw);
+    elBtnRedraw.addEventListener("click", handleRedraw);
+
+    document.addEventListener("keydown", (e) => {
+      if (elModal.classList.contains("open")) return;
+      if (e.code === "Space" && document.activeElement.tagName !== "BUTTON") {
+        e.preventDefault();
+        startDraw();
+      }
+    });
+
+    elBtnSound.addEventListener("click", () => {
+      state.soundEnabled = !state.soundEnabled;
+      saveState();
+      render();
+    });
+
+    elBtnFullscreen.addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    });
+
+    elBtnCopy.addEventListener("click", async () => {
+      if (state.winners.length === 0) {
+        showToast("目前沒有得獎名單");
+        return;
+      }
+      const text = [
+        `【${state.eventTitle} 得獎名單】`,
+        ...state.winners.map(w => `${w.prizeName}：${w.name}`)
+      ].join("\n");
+
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("已複製得獎名單！");
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        showToast("已複製得獎名單！");
+      }
+    });
+
+    // Settings Modal
+    function openSettings() {
+      elInputTitle.value = state.eventTitle;
+      elInputParticipants.value = state.participants.join("\n");
+      elInputPrizes.value = state.prizes.map(p => `${p.name}, ${p.count}`).join("\n");
+      elModal.classList.add("open");
+    }
+
+    document.getElementById("btnSettings").addEventListener("click", openSettings);
+    document.getElementById("btnCloseModal").addEventListener("click", () => elModal.classList.remove("open"));
+    elModal.addEventListener("click", (e) => {
+      if (e.target === elModal) elModal.classList.remove("open");
+    });
+
+    document.getElementById("btnLoadSample").addEventListener("click", () => {
+      elInputTitle.value = "2026 年度尾牙盛會";
+      elInputParticipants.value = DEFAULT_PARTICIPANTS.join("\n");
+      elInputPrizes.value = DEFAULT_PRIZES.map(p => `${p.name}, ${p.count}`).join("\n");
+      showToast("已載入範例資料");
+    });
+
+    document.getElementById("btnSaveSettings").addEventListener("click", () => {
+      const participants = elInputParticipants.value
+        .split(/\r?\n/)
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      const prizes = elInputPrizes.value
+        .split(/\r?\n/)
+        .map(s => s.trim())
+        .filter(Boolean)
+        .map(line => {
+          const match = line.match(/^(.*?)[,，]\s*(\d+)$/);
+          if (match) {
+            return { name: match[1].trim(), count: Math.max(1, parseInt(match[2], 10)) };
+          }
+          return { name: line, count: 1 };
+        });
+
+      if (participants.length === 0) {
+        showToast("請至少輸入一位參加者");
+        return;
+      }
+      if (prizes.length === 0) {
+        showToast("請至少輸入一個獎項");
+        return;
+      }
+
+      state.eventTitle = elInputTitle.value.trim() || "尾牙抽獎";
+      state.participants = participants;
+      state.prizes = prizes;
+      saveState();
+      render();
+      elModal.classList.remove("open");
+      showToast("設定已儲存");
+    });
+
+    document.getElementById("btnResetAll").addEventListener("click", () => {
+      state.winners = [];
+      state.absent = [];
+      elNameDisplay.className = "name-display placeholder";
+      elNameDisplay.textContent = "準備抽獎";
+      saveState();
+      render();
+      elModal.classList.remove("open");
+      showToast("已重置抽獎進度");
+    });
+
+    loadState();
+    render();
+    if (state.winners.length > 0) {
+      elNameDisplay.classList.remove("placeholder");
+      elNameDisplay.textContent = state.winners[state.winners.length - 1].name;
+    }
+  </script>
+</body>
+</html>
